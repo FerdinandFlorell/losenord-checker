@@ -1,5 +1,5 @@
 ======================================================================
-PASSWORD CHECKER WIP 0.5 (LösenordChecker.sh)
+PASSWORD CHECKER WIP 0.6 (password-checker.sh)
 ======================================================================
 
 DESCRIPTION
@@ -21,10 +21,10 @@ INSTALLATION & USAGE
    sudo gunzip /usr/share/wordlists/rockyou.txt.gz
 
 2. Make the script executable:
-   chmod +x LösenordChecker.sh
+   chmod +x password-checker.sh
 
 3. Run the script:
-   ./LösenordChecker.sh
+   ./password-checker.sh
 
 4. Enter the password you want to test (the input is not shown on screen)
    and press Enter.
