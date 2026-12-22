@@ -1,57 +1,60 @@
 #!/bin/bash
 
-#Här är sökvagen till rockyou.txt (behövs ändras om användaren har lagt den någon annan stans)
+# Password Checker version 0.6
+# By Ferdinand Florell
+
+# Path to rockyou.txt (change this if the file is located elsewhere)
 ROCKYOU_PATH="/usr/share/wordlists/rockyou.txt"
 
-#Här läser vi in lösen ordet, kommer inte synas när du skriver det
-read -r -s -p "Ange lösenord att kontrollera " PASSWORD
+# Reads the password silently (it will not be shown while typing)
+read -r -s -p "Enter password to check: " PASSWORD
 echo ""
 
 if [ -z "$PASSWORD" ]; then
-	echo "Fel: Inget Lösenord angavs."
+	echo "Error: No password was provided."
 	exit 1
 fi
 
 echo "--------------------------------------------------------------------------------------------"
-echo "1. Kontrollerar mot lokal rockyou.txt..."
+echo "1. Checking against local rockyou.txt..."
 
 if [ -f "$ROCKYOU_PATH" ]; then
 	if grep -Fxq "$PASSWORD" "$ROCKYOU_PATH"; then
-		echo "[VARNING!] Lösenordet hittades i rockyou.txt, välj ett annat lösenord!"
+		echo "[WARNING!] Password found in rockyou.txt. Choose a different password!"
 	else
-		echo "[OK] Lösenordet hittades inte i rockyou.txt."
+		echo "[OK] Password was not found in rockyou.txt."
 	fi
 else
-echo "[INFO] Kunde inte hitta rockyou.txt på: $ROCKYOU_PATH, kolla att rockyou.txt ligger rätt!"
+	echo "[INFO] Could not find rockyou.txt at: $ROCKYOU_PATH. Make sure rockyou.txt is in the right location!"
 fi
 
 echo "--------------------------------------------------------------------------------------------"
-echo "2. Kontrollerar mot Have I Been Pwned API..."
+echo "2. Checking against the Have I Been Pwned API..."
 
-#Här skapar vi en SHA-1 hash i versaler (krävs för HIBP API)
+# Creates a SHA-1 hash in uppercase (required by the HIBP API)
 HASH=$(echo -n "$PASSWORD" | sha1sum | awk '{print toupper($1)}')
 
-#Här delar vi upp hashen i prefix (första 5) och suffix (resten)
+# Splits the hash into a prefix (first 5 chars) and suffix (the rest)
 PREFIX=${HASH:0:5}
 SUFFIX=${HASH:5}
 
-#Här hämtar vi matchande suffix från HIBP
+# Fetches matching suffixes from HIBP
 API_HOST="api.pwnedpasswords"
 API_URL="https://${API_HOST}.com/range/${PREFIX}"
 RESPONSE=$(curl -s "$API_URL")
 
 if [ -z "$RESPONSE" ]; then
-	echo "[FEL] Kunde inte nå Have I Been Pwned. Kontrollera internetanslutningen."
+	echo "[ERROR] Could not reach Have I Been Pwned. Check your internet connection."
 	exit 1
 fi
 
-#Här söker vi efter vårt suffix i svaret från HIBP (rensar bort Windows radbrytningar med tr)
+# Searches for our suffix in the HIBP response (strip Windows line endings with tr)
 MATCH=$(echo "$RESPONSE" | tr -d '\r' | grep -i "^$SUFFIX:")
 
 if [ -n "$MATCH" ]; then
 	COUNT=$(echo "$MATCH" | cut -d ':' -f2)
-	echo "[VARNING!] Lösenordet är komprometterat! Det har läckt $COUNT gånger."
+	echo "[WARNING!] Password is compromised! It has appeared $COUNT times in breaches."
 else
-	echo "[OK] Lösenordet hittades inte hos Have I Been Pwned."
+	echo "[OK] Password was not found in Have I Been Pwned."
 fi
 echo "---------------------------------------------------------------------------------------------"
