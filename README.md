@@ -1,31 +1,31 @@
 ======================================================================
-LÖSENORDCHECKER WIP 0.5 (LösenordChecker.sh)
+PASSWORD CHECKER WIP 0.6 (password-checker.sh)
 ======================================================================
 
-BESKRIVNING
-Detta är ett Bash-skript som kontrollerar om ett lösenord är komprometterat genom 
-att jämföra det mot den lokala ordlistan rockyou.txt samt Have I Been 
-Pwned (HIBP) API.
+DESCRIPTION
+This is a Bash script that checks whether a password has been compromised
+by comparing it against the local rockyou.txt wordlist and the
+Have I Been Pwned (HIBP) API.
 
-SÄKERHET (k-Anonymity)
-Lösenord lämnar aldrig din datorn. Skriptet skapar en SHA-1-hash av 
-lösenordet lokalt och skickar endast de 5 första tecknen till HIBP API.
+SECURITY (k-Anonymity)
+The password never leaves your computer. The script creates a SHA-1 hash
+of the password locally and only sends the first 5 characters to the HIBP API.
 
-FÖRUTSÄTTNINGAR
-- Linux-miljö (t.ex. Kali Linux)
-- Verktyg: bash, curl, sha1sum, grep
-- Ordlistan rockyou.txt uppackad i /usr/share/wordlists/rockyou.txt (VIKTIGT!)
+PREREQUISITES
+- Linux environment (e.g., Kali Linux)
+- Tools: bash, curl, sha1sum, grep
+- The rockyou.txt wordlist extracted to /usr/share/wordlists/rockyou.txt (IMPORTANT!)
 
-INSTALLATION & ANVÄNDNING
-1. Packa upp rockyou.txt (om det inte redan är gjort):
+INSTALLATION & USAGE
+1. Extract rockyou.txt (if not already done):
    sudo gunzip /usr/share/wordlists/rockyou.txt.gz
 
-2. Gör skriptet körbart:
-   chmod +x LösenordChecker.sh
+2. Make the script executable:
+   chmod +x password-checker.sh
 
-3. Kör skriptet:
-   ./LösenordChecker.sh
+3. Run the script:
+   ./password-checker.sh
 
-4. Skriv in det lösenord du vill testa (texten visas inte på skärmen) 
-   och tryck på Enter.
+4. Enter the password you want to test (the input is not shown on screen)
+   and press Enter.
 ======================================================================
