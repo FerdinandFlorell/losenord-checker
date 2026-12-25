@@ -99,7 +99,7 @@ The script supports the following command-line flags:
 Notes:
 
 - If no flag is provided, the script runs the normal interactive password check.
-- The password is entered interactively via a hidden prompt (the password is not passed as a command-line argument).
+- The password is entered interactively via a hidden prompt and is never passed as a command-line argument, either to the script or to any external command (including the local wordlist check).
 - The local wordlist path is configured inside the script via the `ROCKYOU_PATH` variable (default: `/usr/share/wordlists/rockyou.txt`).
 
 ## Screenshot / Example Run

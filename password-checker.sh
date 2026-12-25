@@ -166,7 +166,9 @@ check_rockyou() {
 	# Check that the local wordlist exists before attempting to search it.
 	if [ -f "$ROCKYOU_PATH" ]; then
 		# Search for an exact line match without printing the matching password.
-		if grep -Fxq -- "$PASSWORD" "$ROCKYOU_PATH"; then
+		# Feed the pattern via stdin so the plaintext password never appears in
+		# grep's command line (/proc/<pid>/cmdline).
+		if printf '%s\n' "$PASSWORD" | grep -Fxq -f - -- "$ROCKYOU_PATH"; then
 			echo "[WARNING!] Password found in rockyou.txt. Choose a different password!"
 		else
 			echo "[OK] Password was not found in rockyou.txt."
@@ -225,6 +227,9 @@ main() {
 	read_password
 	check_rockyou
 	check_hibp
+
+	# Clear the plaintext password from the shell when finished.
+	unset PASSWORD
 }
 
 # Run the main function with all command-line arguments.
