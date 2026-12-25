@@ -63,6 +63,12 @@ flowchart TD
 
 ### Usage
 
+To use a custom wordlist, set the ROCKYOU_PATH environment variable:
+
+```bash
+ROCKYOU_PATH=/path/to/list ./password-checker.sh
+```
+
 Run the script interactively:
 
 ```bash
