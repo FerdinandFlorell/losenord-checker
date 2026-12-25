@@ -12,7 +12,7 @@
 SCRIPT_VERSION="0.7"
 
 # Default path to the local rockyou.txt wordlist.
-ROCKYOU_PATH="/usr/share/wordlists/rockyou.txt"
+ROCKYOU_PATH="${ROCKYOU_PATH:-/usr/share/wordlists/rockyou.txt}"
 
 # Exit codes used by the script for controlled error handling.
 EXIT_OK=0
