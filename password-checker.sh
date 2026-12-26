@@ -1,18 +1,23 @@
 #!/bin/bash
 
-# Password Checker version 0.7
+# Password Checker version 1.0
 # By Ferdinand Florell
 # Disclaimer: This script was improved with the assistance of an AI agent.
 #
-# Checks whether a password appears in the local rockyou.txt wordlist and/or
-# the Have I Been Pwned (HIBP) Pwned Passwords database using k-anonymity.
+# Checks whether a password appears in a local wordlist (default: rockyou.txt)
+# and/or the Have I Been Pwned (HIBP) Pwned Passwords database using k-anonymity.
 # The password is never printed, stored, or sent in full.
 
 # Script version shown by --version.
-SCRIPT_VERSION="0.7"
+SCRIPT_VERSION="1.0"
 
 # Default path to the local rockyou.txt wordlist.
 ROCKYOU_PATH="${ROCKYOU_PATH:-/usr/share/wordlists/rockyou.txt}"
+
+# Active wordlist path and flags set by parse_args.
+# -w/--wordlist overrides ROCKYOU_PATH; --offline skips the HIBP API call.
+WORDLIST_PATH="$ROCKYOU_PATH"
+OFFLINE=0
 
 # Exit codes used by the script for controlled error handling.
 EXIT_OK=0
@@ -25,15 +30,18 @@ EXIT_NETWORK=3
 # This function is used by -h/--help and when invalid arguments are provided.
 show_help() {
 	cat <<'EOF'
-Usage: ./password-checker.sh [OPTION]
+Usage: ./password-checker.sh [OPTIONS]
 
 Check whether a password has been compromised using:
-1) a local rockyou.txt wordlist check
-2) the Have I Been Pwned (HIBP) k-anonymity API check
+1) a local wordlist check (default: /usr/share/wordlists/rockyou.txt)
+2) the Have I Been Pwned (HIBP) k-anonymity API check (unless --offline)
 
 Options:
-  -h, --help     Show this help text and exit.
-  -v, --version  Show script version and exit.
+  -h, --help                Show this help text and exit.
+  -v, --version             Show script version and exit.
+  -w, --wordlist PATH       Use a custom local wordlist (overrides ROCKYOU_PATH).
+      --offline             Only check the local wordlist; skip the HIBP API call.
+                            (alias: --skip-hibp)
 
 Notes:
   - The password is entered interactively and is not shown on screen.
@@ -82,9 +90,14 @@ check_environment() {
 	fi
 
 	# Verify required commands are available in PATH before they are used.
+	# curl is only needed when the HIBP API check is enabled.
 	local cmd
 	local missing_cmds=()
-	for cmd in curl sha1sum grep awk cut tr; do
+	local required_cmds=(sha1sum grep awk cut tr)
+	if [ "$OFFLINE" -eq 0 ]; then
+		required_cmds+=(curl)
+	fi
+	for cmd in "${required_cmds[@]}"; do
 		if ! command -v "$cmd" >/dev/null 2>&1; then
 			missing_cmds+=("$cmd")
 		fi
@@ -95,46 +108,48 @@ check_environment() {
 		exit "$EXIT_ENV"
 	fi
 
-	# Verify the rockyou.txt path is readable when it exists.
+	# Verify the active wordlist path is readable when it exists.
 	# If it does not exist, the script can continue and report an informational message later.
-	if [ -e "$ROCKYOU_PATH" ] && [ ! -r "$ROCKYOU_PATH" ]; then
-		error "rockyou.txt exists at '$ROCKYOU_PATH' but is not readable. Check file permissions."
+	if [ -e "$WORDLIST_PATH" ] && [ ! -r "$WORDLIST_PATH" ]; then
+		error "Wordlist exists at '$WORDLIST_PATH' but is not readable. Check file permissions."
 		exit "$EXIT_ENV"
 	fi
 }
 
 # parse_args handles supported command-line flags and rejects invalid input.
-# It supports --help/-h and --version/-v and exits on unknown arguments.
+# Flags may be combined (e.g. -w /path/to/list --offline).
 # Arguments:
 #   $@ - command-line arguments passed to the script
 parse_args() {
-	# If no arguments are provided, continue with normal interactive execution.
-	if [ "$#" -eq 0 ]; then
-		return 0
-	fi
-
-	# Allow only one supported flag at a time for predictable behavior.
-	if [ "$#" -gt 1 ]; then
-		error "Too many arguments."
-		echo "Use --help to see available options." >&2
-		exit "$EXIT_USAGE"
-	fi
-
-	case "$1" in
-		-h|--help)
-			show_help
-			exit "$EXIT_OK"
-			;;
-		-v|--version)
-			show_version
-			exit "$EXIT_OK"
-			;;
-		*)
-			error "Unknown option '$1'."
-			echo "Use --help to see available options." >&2
-			exit "$EXIT_USAGE"
-			;;
-	esac
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			-h|--help)
+				show_help
+				exit "$EXIT_OK"
+				;;
+			-v|--version)
+				show_version
+				exit "$EXIT_OK"
+				;;
+			-w|--wordlist)
+				if [ "$#" -lt 2 ]; then
+					error "Option '$1' requires a wordlist path."
+					exit "$EXIT_USAGE"
+				fi
+				WORDLIST_PATH="$2"
+				shift 2
+				;;
+			--offline|--skip-hibp)
+				OFFLINE=1
+				shift
+				;;
+			*)
+				error "Unknown option '$1'."
+				echo "Use --help to see available options." >&2
+				exit "$EXIT_USAGE"
+				;;
+		esac
+	done
 }
 
 # read_password prompts the user for a password and validates the input.
@@ -156,25 +171,25 @@ read_password() {
 	fi
 }
 
-# check_rockyou checks the provided password against the local rockyou.txt file.
+# check_rockyou checks the provided password against the local wordlist.
 # It reports whether the password was found, not found, or if the file is missing.
 # This function does not store the password or write results to disk.
 check_rockyou() {
 	echo "--------------------------------------------------------------------------------------------"
-	echo "1. Checking against local rockyou.txt..."
+	echo "1. Checking against local wordlist ($WORDLIST_PATH)..."
 
 	# Check that the local wordlist exists before attempting to search it.
-	if [ -f "$ROCKYOU_PATH" ]; then
+	if [ -f "$WORDLIST_PATH" ]; then
 		# Search for an exact line match without printing the matching password.
 		# Feed the pattern via stdin so the plaintext password never appears in
 		# grep's command line (/proc/<pid>/cmdline).
-		if printf '%s\n' "$PASSWORD" | grep -Fxq -f - -- "$ROCKYOU_PATH"; then
-			echo "[WARNING!] Password found in rockyou.txt. Choose a different password!"
+		if printf '%s\n' "$PASSWORD" | grep -Fxq -f - -- "$WORDLIST_PATH"; then
+			echo "[WARNING!] Password found in wordlist. Choose a different password!"
 		else
-			echo "[OK] Password was not found in rockyou.txt."
+			echo "[OK] Password was not found in wordlist."
 		fi
 	else
-		echo "[INFO] Could not find rockyou.txt at: $ROCKYOU_PATH. Make sure rockyou.txt is in the right location!"
+		echo "[INFO] Could not find wordlist at: $WORDLIST_PATH. Make sure the wordlist path is correct!"
 	fi
 }
 
@@ -183,6 +198,11 @@ check_rockyou() {
 # The full password and full hash are never printed or sent.
 check_hibp() {
 	echo "--------------------------------------------------------------------------------------------"
+	if [ "$OFFLINE" -eq 1 ]; then
+		echo "2. Skipping Have I Been Pwned API check (offline mode)."
+		echo "---------------------------------------------------------------------------------------------"
+		return 0
+	fi
 	echo "2. Checking against the Have I Been Pwned API..."
 
 	# Create a SHA-1 hash in uppercase (required by the HIBP API).
